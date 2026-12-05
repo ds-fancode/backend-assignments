@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  provider-b:
+    build: .
+    entrypoint: ["java", "-cp", "/app/classes:/app/app.jar", "com.fancode.aggregator.mock.ProviderBServer"]
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/provider/matches/b-match-1001/score || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  aggregator:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - PROVIDER_B_URL=http://provider-b:8081
+      - POLL_INTERVAL_MS=5000
+    depends_on:
+      provider-b:
+        condition: service_healthy
+    volumes:
+      - match-data:/app/data
+
+  provider-a:
+    build: .
+    entrypoint: ["java", "-cp", "/app/classes:/app/app.jar", "com.fancode.aggregator.mock.ProviderARunner", "http://aggregator:8080/webhook"]
+    depends_on:
+      - aggregator
+    restart: "no"
+
+volumes:
+  match-data:
